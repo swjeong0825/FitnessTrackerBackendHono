@@ -1,0 +1,13 @@
+# Example environment variables for local development
+# Copy this file to .dev.vars and fill in your values
+# Never commit .dev.vars to version control
+
+# API Keys
+# API_KEY=your-api-key-here
+
+# Database URLs
+# DATABASE_URL=your-database-url
+
+# External Services
+# SUPABASE_URL=your-supabase-url
+# SUPABASE_ANON_KEY=your-supabase-anon-key

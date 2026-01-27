@@ -1,0 +1,32 @@
+#:schema node_modules/wrangler/config-schema.json
+name = "fitness-tracker-api"
+main = "src/index.ts"
+compatibility_date = "2025-01-27"
+compatibility_flags = ["nodejs_compat"]
+
+# Uncomment to enable Workers AI
+# [ai]
+# binding = "AI"
+
+# Uncomment to enable D1 Database
+# [[d1_databases]]
+# binding = "DB"
+# database_name = "fitness-tracker-db"
+# database_id = ""
+
+# Uncomment to enable KV Storage
+# [[kv_namespaces]]
+# binding = "KV"
+# id = ""
+
+# Uncomment to enable R2 Storage
+# [[r2_buckets]]
+# binding = "R2"
+# bucket_name = ""
+
+# Environment variables
+# [vars]
+# API_KEY = ""
+
+# Secrets (use `wrangler secret put <KEY>` to set)
+# Example: wrangler secret put DATABASE_URL
