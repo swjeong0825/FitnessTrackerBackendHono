@@ -1,0 +1,333 @@
+###############################################
+# Fitness Tracker Backend API Tests
+# Base URL: http://localhost:8787
+# All endpoints require Clerk JWT authentication
+###############################################
+
+### Variables
+@baseUrl = http://localhost:8787/api
+@jwt=eyJhbGciOiJSUzI1NiIsImNhdCI6ImNsX0I3ZDRQRDExMUFBQSIsImtpZCI6Imluc18zOFZrZml2V0VZcWJRQXlNelMyUVpyNHFDQXoiLCJ0eXAiOiJKV1QifQ.eyJleHAiOjE3Njk3OTE3NTIsImZ2YSI6WzY0ODYsLTFdLCJpYXQiOjE3Njk3OTE2OTIsImlzcyI6Imh0dHBzOi8vaW5ub2NlbnQtd2FydGhvZy04LmNsZXJrLmFjY291bnRzLmRldiIsIm5iZiI6MTc2OTc5MTY4MiwicGxhIjoidTpmcmVlX3VzZXIiLCJzaWQiOiJzZXNzXzM4bVF4Q2VBRVhkUFJDQjZ0MGtxT3dxWHBMVyIsInN0cyI6ImFjdGl2ZSIsInN1YiI6InVzZXJfMzhaeUdvcDFTV0RlZmtkVXNFVVI2eXFqSWdlIiwidiI6Mn0.YUQPiGoFG9R5BlEeqEMutdExaDwzd4VI3vTI1mzOY5nhyBtSHIogAjlp5XgIDe6XWxNbDFCoOIp1ug49U5546xI8a1H0iHf6-VLkMZ7iwRRDMeCndoPc9_tjpLOZj4gmU3qbpISRcOOQjzPNwJDRWc2bTm0eo5WouCwyNmm4r6iJBSsJTujP7a0m2RU8I_T1QB8d6_8kfjNywenrQO6SsGkvKfYk5QsxCciQ5CwZxm8NV0qXhniyf8CWnayEpMQZ486gYyN1uPKheabpbMF9yoWmUV_TQk9mwdc_JqWTHVWtbhaFY8dMgzbgKl6I-eMSRcHEOz_Dpgj7q6E5-UZKvQ
+@userId = user_123
+@categoryId = cat_123
+@resourceId = res_123
+@completionId = comp_123
+
+###############################################
+# HEALTH CHECK
+###############################################
+
+### Health Check (requires auth)
+GET {{baseUrl}}/health
+Authorization: Bearer {{jwt}}
+
+###############################################
+# USER DATA SYNC
+###############################################
+
+### Get User Data (Initial Sync)
+GET {{baseUrl}}/users/{{userId}}/data
+Authorization: Bearer {{jwt}}
+
+###############################################
+# CATEGORY ENDPOINTS
+###############################################
+
+### List Categories
+GET {{baseUrl}}/users/{{userId}}/categories
+Authorization: Bearer {{jwt}}
+
+###
+
+### Create Category
+POST {{baseUrl}}/users/{{userId}}/categories
+Authorization: Bearer {{jwt}}
+Content-Type: application/json
+
+{
+  "name": "Strength Training"
+}
+
+###
+
+### Create Another Category
+POST {{baseUrl}}/users/{{userId}}/categories
+Authorization: Bearer {{jwt}}
+Content-Type: application/json
+
+{
+  "name": "Cardio"
+}
+
+###
+
+### Update Category
+PUT {{baseUrl}}/categories/{{categoryId}}
+Authorization: Bearer {{jwt}}
+Content-Type: application/json
+
+{
+  "name": "Advanced Strength Training"
+}
+
+###
+
+### Delete Category
+DELETE {{baseUrl}}/categories/{{categoryId}}
+Authorization: Bearer {{jwt}}
+
+###############################################
+# RESOURCE ENDPOINTS
+###############################################
+
+### List Resources
+GET {{baseUrl}}/users/{{userId}}/resources
+Authorization: Bearer {{jwt}}
+
+###
+
+### List Resources With Completions
+GET {{baseUrl}}/users/{{userId}}/resources-with-completions
+Authorization: Bearer {{jwt}}
+
+###
+
+### Create Resource
+POST {{baseUrl}}/users/{{userId}}/resources
+Authorization: Bearer {{jwt}}
+Content-Type: application/json
+
+{
+  "categoryId": "58017593-8c8c-41a3-9215-39b2b43dbf74",
+  "title": "Complete React Course",
+  "url": "https://example.com/react-course",
+  "status": "ongoing",
+  "targetResourceCompletionCount": 30,
+  "expirationDays": 90
+}
+
+###
+
+### Create Resource (Minimal)
+POST {{baseUrl}}/users/{{userId}}/resources
+Authorization: Bearer {{jwt}}
+Content-Type: application/json
+
+{
+  "categoryId": "d4e8f96c-fe62-4b57-8e3c-916a4f541344",
+  "title": "JavaScript Fundamentals",
+  "url": "https://example.com/js-course",
+  "status": "ongoing"
+}
+
+###
+
+### Update Resource
+PUT {{baseUrl}}/resources/{{resourceId}}
+Authorization: Bearer {{jwt}}
+Content-Type: application/json
+
+{
+  "title": "Updated Course Title",
+  "status": "completed",
+  "targetResourceCompletionCount": 25
+}
+
+###
+
+### Update Resource Status Only
+PUT {{baseUrl}}/resources/{{resourceId}}
+Authorization: Bearer {{jwt}}
+Content-Type: application/json
+
+{
+  "status": "incomplete"
+}
+
+###
+
+### Delete Resource
+DELETE {{baseUrl}}/resources/{{resourceId}}
+Authorization: Bearer {{jwt}}
+
+###############################################
+# RESOURCE COMPLETION ENDPOINTS
+###############################################
+
+### List All Completions
+GET {{baseUrl}}/users/{{userId}}/completions
+Authorization: Bearer {{jwt}}
+
+###
+
+### List Completions with Date Range
+GET {{baseUrl}}/users/{{userId}}/completions?startDate=2026-01-01&endDate=2026-01-31
+Authorization: Bearer {{jwt}}
+
+###
+
+### Create Completion for Today
+POST {{baseUrl}}/users/{{userId}}/completions
+Authorization: Bearer {{jwt}}
+Content-Type: application/json
+
+{
+  "resourceId": "res_ankle_mobility_001",
+  "date": "2026-01-30"
+}
+
+###
+
+### Create Completion for Specific Date
+POST {{baseUrl}}/users/{{userId}}/completions
+Authorization: Bearer {{jwt}}
+Content-Type: application/json
+
+{
+  "resourceId": "res_ankle_mobility_001",
+  "date": "2026-01-15"
+}
+
+###
+
+### Delete Completion
+DELETE {{baseUrl}}/completions/{{completionId}}
+Authorization: Bearer {{jwt}}
+
+###############################################
+# ERROR CASES
+###############################################
+
+### Unauthorized - Missing Token
+GET {{baseUrl}}/health
+
+###
+
+### Unauthorized - Invalid Token
+GET {{baseUrl}}/health
+Authorization: Bearer invalid_token_here
+
+###
+
+### Validation Error - Empty Category Name
+POST {{baseUrl}}/users/{{userId}}/categories
+Authorization: Bearer {{jwt}}
+Content-Type: application/json
+
+{
+  "name": ""
+}
+
+###
+
+### Validation Error - Missing Required Fields
+POST {{baseUrl}}/users/{{userId}}/resources
+Authorization: Bearer {{jwt}}
+Content-Type: application/json
+
+{
+  "title": "",
+  "url": ""
+}
+
+###
+
+### Not Found - Invalid Category ID
+PUT {{baseUrl}}/categories/invalid_category_id
+Authorization: Bearer {{jwt}}
+Content-Type: application/json
+
+{
+  "name": "Test"
+}
+
+###
+
+### Not Found - Invalid Resource ID
+DELETE {{baseUrl}}/resources/invalid_resource_id
+Authorization: Bearer {{jwt}}
+
+###
+
+### Not Found - Invalid Endpoint
+GET {{baseUrl}}/invalid/endpoint
+Authorization: Bearer {{jwt}}
+
+###############################################
+# FULL WORKFLOW EXAMPLE
+###############################################
+
+### Step 1: Create a new category
+POST {{baseUrl}}/users/{{userId}}/categories
+Authorization: Bearer {{jwt}}
+Content-Type: application/json
+
+{
+  "name": "Yoga & Flexibility"
+}
+
+# Copy the returned category ID and use it in the next request
+
+###
+
+### Step 2: Create a resource in that category
+# Replace cat_XXXXX with the ID from Step 1
+POST {{baseUrl}}/users/{{userId}}/resources
+Authorization: Bearer {{jwt}}
+Content-Type: application/json
+
+{
+  "categoryId": "cat_XXXXX",
+  "title": "Daily Yoga Practice",
+  "url": "https://example.com/yoga-guide",
+  "status": "ongoing",
+  "targetResourceCompletionCount": 30,
+  "expirationDays": 90
+}
+
+# Copy the returned resource ID and use it in the next request
+
+###
+
+### Step 3: Mark a completion for that resource
+# Replace res_XXXXX with the ID from Step 2
+POST {{baseUrl}}/users/{{userId}}/completions
+Authorization: Bearer {{jwt}}
+Content-Type: application/json
+
+{
+  "resourceId": "res_XXXXX",
+  "date": "2026-01-30"
+}
+
+###
+
+### Step 4: View all user data
+GET {{baseUrl}}/users/{{userId}}/data
+Authorization: Bearer {{jwt}}
+
+###
+
+### Step 5: Update resource to completed
+# Replace res_XXXXX with the ID from Step 2
+PUT {{baseUrl}}/resources/res_XXXXX
+Authorization: Bearer {{jwt}}
+Content-Type: application/json
+
+{
+  "status": "completed"
+}
+
+###############################################
+# NOTES
+###############################################
+# 
+# 1. Replace {jwt_placeholder} with actual JWT from Clerk
+# 2. Replace user_123 with your actual user ID
+# 3. Replace cat_123, res_123, comp_123 with actual IDs returned from API
+# 4. Backend runs at http://localhost:8787
+# 5. All endpoints use /api base path
+# 6. All endpoints require authentication
+# 7. Date format: YYYY-MM-DD
+# 8. Timestamps in responses: ISO 8601 format
+# 
+###############################################

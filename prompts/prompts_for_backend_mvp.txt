@@ -1,0 +1,284 @@
+You are Cursor in PLAN MODE.
+
+GOAL
+Build a Cloudflare Workers backend using:
+- Hono (router layer)
+- Service layer
+- Repository layer with interfaces
+- Cloudflare D1 as DB
+- Drizzle ORM as the concrete repository implementation
+
+SOURCE OF TRUTH (API CONTRACT)
+Implement the REST API exactly as specified in backend-api-specification.md:
+- Base URL includes /api (dev: http://localhost:3000/api, prod: https://api.yourapp.com/api)
+- Bearer token auth via Authorization: Bearer <JWT>
+- Data models: User, Category, Resource, ResourceCompletion (with ResourceCompletion lacking categoryId)
+- Endpoints + shapes + status codes:
+  - GET /health
+  - GET /users/:userId/data
+  - GET/POST /users/:userId/categories
+  - PUT/DELETE /categories/:categoryId
+  - GET/POST /users/:userId/resources
+  - PUT/DELETE /resources/:resourceId
+  - GET/POST /users/:userId/completions (with startDate/endDate query params)
+  - DELETE /completions/:completionId
+- Error envelope must be:
+  { "error": { "code": "...", "message": "...", "details": {...} } }
+
+DECISIONS (MUST IMPLEMENT)
+1) Multi-tenancy:
+   - Add ownerUserId to Category, Resource, ResourceCompletion tables.
+   - ownerUserId is FK to User table (users.id).
+   - All reads/writes must be scoped by ownerUserId = authenticated userId.
+2) Uniqueness for completions:
+   - Enforce only one completion per day per resource:
+     UNIQUE(ownerUserId, resourceId, date) for active (not-soft-deleted) rows.
+   - If duplicate active completion -> return 409 CONFLICT.
+3) Sync:
+   - GET /users/:userId/data returns ALL active data including ALL completions (no pagination).
+4) Soft delete:
+   - Add internal soft delete field to ALL entity tables (recommended: deletedAt TEXT nullable).
+   - DELETE endpoints must soft-delete (set deletedAt + updatedAt) and return 204.
+   - List/sync endpoints must only return rows where deletedAt IS NULL.
+5) CORS:
+   - Do not set CORS middleware for now.
+6) Consistency checks:
+   - Add necessary FKs.
+7) Observability:
+   - Add requestId middleware: generate crypto.randomUUID(), set response header x-request-id.
+   - Add structured logging: route, method, status, latencyMs, requestId, userId (if present).
+   - Add centralized error handler logging for unexpected errors.
+9) Migrations:
+   - Follow best practice for git-versioned migrations:
+     - Drizzle schema in code
+     - Generate migration SQL files
+     - Apply to D1 using wrangler d1 migrations apply (local + remote)
+   - Keep migration SQL files in a dedicated migrations/ folder committed to git.
+
+ARCHITECTURE CONSTRAINTS (STRICT)
+A) Layering:
+   Router -> Service -> Repository(interface) -> Repository(D1/Drizzle implementation)
+   Routers MUST NOT access Drizzle/D1 directly.
+   Services MUST depend only on repository interfaces (not concrete D1 classes).
+B) Folder structure:
+   Separate folder per entity. Each entity folder has:
+   - router
+   - service
+   - repository interface
+   - repository D1 implementation
+C) Cross-entity rule:
+   - A service MAY call another entity’s REPOSITORY INTERFACE (not another service/router).
+   - Example: CategoryService can call UserRepository.ensureExists(userId) to satisfy FK.
+   - Otherwise no shared “business logic” across entities.
+
+AUTHENTICATION (Clerk JWT on Workers)
+- Frontend sends Clerk JWT in Authorization header (Bearer token).
+- Implement auth middleware that:
+  1) validates token with Clerk (Workers-compatible)
+  2) extracts authenticated userId
+  3) stores it on context (c.set('auth', { userId }))
+- Enforce path scoping:
+  - For /users/:userId/* endpoints, require the :userId param equals auth.userId; else 403 AUTHORIZATION_ERROR.
+- For endpoints without :userId in path (PUT/DELETE by id), enforce ownership by querying/updating with ownerUserId = auth.userId.
+
+PROJECT STRUCTURE (REQUIRED)
+src/
+  index.ts                  # worker entry
+  app.ts                    # creates Hono app + basePath('/api') + route mounts + global middleware
+  db/
+    drizzle.ts              # create drizzle client from env.DB
+    schema.ts               # drizzle schema for all tables
+  middleware/
+    auth.ts                 # Clerk auth middleware + ensurePathUserMatchesAuth
+    requestId.ts            # requestId middleware + response header
+    logging.ts              # structured access logs + timing
+  errors/
+    AppError.ts             # AppError class + helpers
+    errorCodes.ts           # constant codes from spec
+    errorHandler.ts         # global onError mapping to spec envelope
+  entities/
+    user/
+      user.types.ts
+      user.router.ts
+      user.service.ts
+      user.repository.ts
+      user.repository.d1.ts
+    category/
+      category.types.ts
+      category.router.ts
+      category.service.ts
+      category.repository.ts
+      category.repository.d1.ts
+    resource/
+      resource.types.ts
+      resource.router.ts
+      resource.service.ts
+      resource.repository.ts
+      resource.repository.d1.ts
+    resourceCompletion/
+      resourceCompletion.types.ts
+      resourceCompletion.router.ts
+      resourceCompletion.service.ts
+      resourceCompletion.repository.ts
+      resourceCompletion.repository.d1.ts
+migrations/
+  0000_initial.sql
+  0001_*.sql                # future migrations
+drizzle.config.ts
+wrangler.toml
+README.md
+
+DB DESIGN (D1 + Drizzle)
+Tables (names can be snake_case):
+1) users
+   - id TEXT PRIMARY KEY  (Clerk userId)
+   - email TEXT NULL
+   - firstName TEXT NULL
+   - lastName TEXT NULL
+   - imageUrl TEXT NULL
+   - createdAt TEXT NOT NULL
+   - updatedAt TEXT NOT NULL
+   - deletedAt TEXT NULL
+2) categories
+   - id TEXT PRIMARY KEY
+   - ownerUserId TEXT NOT NULL REFERENCES users(id)
+   - name TEXT NOT NULL
+   - createdAt TEXT NOT NULL
+   - updatedAt TEXT NOT NULL
+   - deletedAt TEXT NULL
+3) resources
+   - id TEXT PRIMARY KEY
+   - ownerUserId TEXT NOT NULL REFERENCES users(id)
+   - categoryId TEXT NOT NULL REFERENCES categories(id)
+   - title TEXT NOT NULL
+   - url TEXT NOT NULL
+   - status TEXT NOT NULL (validate enum in service: ongoing|completed|incomplete)
+   - targetResourceCompletionCount INTEGER NULL
+   - expirationDays INTEGER NULL
+   - createdAt TEXT NOT NULL
+   - updatedAt TEXT NOT NULL
+   - deletedAt TEXT NULL
+4) resource_completions
+   - id TEXT PRIMARY KEY
+   - ownerUserId TEXT NOT NULL REFERENCES users(id)
+   - resourceId TEXT NOT NULL REFERENCES resources(id)
+   - date TEXT NOT NULL  (YYYY-MM-DD)
+   - createdAt TEXT NOT NULL
+   - updatedAt TEXT NOT NULL
+   - deletedAt TEXT NULL
+
+Indexes:
+- categories(ownerUserId)
+- resources(ownerUserId, categoryId)
+- resource_completions(ownerUserId, date)
+- resource_completions(ownerUserId, resourceId, date)
+
+Uniqueness constraint (soft-delete aware):
+- Create a PARTIAL UNIQUE INDEX (preferred):
+  UNIQUE(ownerUserId, resourceId, date) WHERE deletedAt IS NULL
+- If partial unique index is not supported by D1 in practice, enforce uniqueness in service:
+  - check existence of active completion before insert
+  - still add a normal index to keep it fast
+
+REPOSITORY INTERFACES (MINIMAL BUT COMPLETE)
+- UserRepository:
+  - ensureExists(userId: string): Promise<void>
+  - getById(userId: string): Promise<User|null>
+- CategoryRepository:
+  - listByUser(userId)
+  - create(userId, { name })
+  - update(userId, categoryId, { name })
+  - softDelete(userId, categoryId)
+  - getById(userId, categoryId)
+- ResourceRepository:
+  - listByUser(userId)
+  - create(userId, payload)
+  - update(userId, resourceId, partial)
+  - softDelete(userId, resourceId)
+  - getById(userId, resourceId)
+- ResourceCompletionRepository:
+  - listByUserAndDateRange(userId, startDate, endDate)
+  - create(userId, { resourceId, date })
+  - softDeleteById(userId, completionId)
+  - findActiveByUserResourceDate(userId, resourceId, date)  # for uniqueness enforcement
+
+SERVICES (VALIDATION + INVARIANTS)
+- Use Zod schemas for request bodies and query params.
+- Always call UserRepository.ensureExists(auth.userId) at the start of any service method that writes data (to satisfy FK).
+- CategoryService:
+  - CRUD with soft-delete filtering
+- ResourceService:
+  - On create/update: validate category exists + belongs to user (CategoryRepository.getById(userId, categoryId) and ensure not deleted)
+- ResourceCompletionService:
+  - On create: validate resource exists + belongs to user (ResourceRepository.getById)
+  - Enforce uniqueness active completion per (userId, resourceId, date):
+    - if exists -> throw AppError(409, "CONFLICT", ...)
+  - On list: validate startDate/endDate format, return active rows only
+  - On delete: soft delete by completionId scoped to userId
+- UserService:
+  - For now, may be minimal, but must support sync endpoint and FK existence.
+
+ROUTERS (Hono)
+- app.basePath('/api')
+- Global middleware order:
+  1) requestId middleware (sets x-request-id)
+  2) logging middleware (captures latency + status)
+  3) clerk auth middleware + requireAuth
+  4) error handler (onError)
+- For /users/:userId/* routes add ensurePathUserMatchesAuth middleware.
+- Implement all endpoints from spec with correct status codes:
+  - POST returns 201 with created entity
+  - DELETE returns 204 No Content
+- Ensure endpoints without userId in path still enforce ownership by userId-scoped repo methods.
+
+ERROR HANDLING (MUST MATCH SPEC)
+- Implement AppError:
+  - status: number
+  - code: string (VALIDATION_ERROR, AUTHENTICATION_ERROR, AUTHORIZATION_ERROR, NOT_FOUND, CONFLICT, INTERNAL_ERROR, SERVICE_UNAVAILABLE, etc.)
+  - message: string
+  - details?: Record<string, unknown>
+- Validation errors: 400 VALIDATION_ERROR with details per field
+- Auth missing/invalid: 401 AUTHENTICATION_ERROR
+- Path mismatch: 403 AUTHORIZATION_ERROR
+- Not found: 404 NOT_FOUND
+- Duplicate completion: 409 CONFLICT
+- Unexpected: 500 INTERNAL_ERROR (and log stack)
+
+OBSERVABILITY (MVP)
+- requestId middleware:
+  - requestId = crypto.randomUUID()
+  - c.set('requestId', requestId)
+  - set response header x-request-id
+- logging middleware:
+  - record start time
+  - after response, log: { requestId, method, path, routeName, status, latencyMs, userId? }
+- error handler logging:
+  - for non-AppError, log stack + requestId and return INTERNAL_ERROR envelope
+
+MIGRATIONS (MVP BEST PRACTICE)
+- Keep Drizzle schema in src/db/schema.ts
+- Configure drizzle.config.ts to output SQL migrations into migrations/
+- Ensure wrangler.toml has D1 binding and uses migrations folder.
+- Provide README instructions:
+  - generate migrations
+  - apply migrations locally
+  - apply migrations to remote
+
+DELIVERABLES
+1) Full codebase with the required structure.
+2) Drizzle schema + D1 binding working.
+3) Migrations folder with initial schema migration.
+4) README with local dev + migration commands + example curl calls for endpoints.
+5) Ensure behavior matches backend-api-specification.md exactly.
+
+PLAN MODE OUTPUT
+First output a step-by-step plan listing files to create/edit.
+Then implement the code accordingly.
+
+DO NOT
+- Do not implement rate limiting.
+- Do not add pagination.
+- Do not add CORS config yet.
+- Do not leak ownerUserId/deletedAt in API responses.
+- Do not let routers touch Drizzle/D1 directly.
+- Do not violate error envelope format from the spec.

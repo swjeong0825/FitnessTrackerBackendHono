@@ -1,0 +1,12 @@
+fix later
+
+- unique contraint for categories table (user, name) (critical)
+- resources target count and expirationDays should be non-nullable (bug) (critical)
+- Get completions with resource and userId 
+- Pagination
+- Rate Limiting
+- CORS policy (when web)
+- Add bookmark for "read_what_you_write"
+- Add Versioning in row, for optimisitc lock
+
+

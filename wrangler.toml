@@ -8,11 +8,12 @@ compatibility_flags = ["nodejs_compat"]
 # [ai]
 # binding = "AI"
 
-# Uncomment to enable D1 Database
-# [[d1_databases]]
-# binding = "DB"
-# database_name = "fitness-tracker-db"
-# database_id = ""
+# D1 Database
+[[d1_databases]]
+binding = "DB"
+database_name = "fitness-tracker-dev"
+database_id = "d0d41d5f-95a5-4c00-90c0-63a347a22c9a"
+migrations_dir = "migrations"
 
 # Uncomment to enable KV Storage
 # [[kv_namespaces]]
@@ -30,3 +31,7 @@ compatibility_flags = ["nodejs_compat"]
 
 # Secrets (use `wrangler secret put <KEY>` to set)
 # Example: wrangler secret put DATABASE_URL
+
+[dev]
+ip = "0.0.0.0"
+port = 8787
