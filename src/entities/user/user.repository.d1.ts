@@ -1,4 +1,4 @@
-import { and, eq, isNull } from 'drizzle-orm'
+import { eq } from 'drizzle-orm'
 import { createDb } from '../../db/drizzle'
 import { users } from '../../db/schema'
 import type { UserRepository } from './user.repository'
@@ -9,35 +9,8 @@ type Db = ReturnType<typeof createDb>
 export class UserRepositoryD1 implements UserRepository {
   constructor(private db: Db) {}
 
-  async ensureExists(userId: string): Promise<void> {
-    const existing = await this.db
-      .select({ id: users.id, deletedAt: users.deletedAt })
-      .from(users)
-      .where(eq(users.id, userId))
-      .get()
-
-    const now = new Date().toISOString()
-    if (!existing) {
-      await this.db.insert(users).values({
-        id: userId,
-        createdAt: now,
-        updatedAt: now,
-        deletedAt: null,
-      }).run()
-      return
-    }
-
-    if (existing.deletedAt) {
-      await this.db
-        .update(users)
-        .set({ deletedAt: null, updatedAt: now })
-        .where(eq(users.id, userId))
-        .run()
-    }
-  }
-
   async getById(userId: string): Promise<User | null> {
-    const row = await this.db
+    const result = await this.db
       .select({
         id: users.id,
         email: users.email,
@@ -48,9 +21,44 @@ export class UserRepositoryD1 implements UserRepository {
         updatedAt: users.updatedAt,
       })
       .from(users)
-      .where(and(eq(users.id, userId), isNull(users.deletedAt)))
+      .where(eq(users.id, userId))
       .get()
 
-    return row ?? null
+    return result ?? null
+  }
+
+  async create(user: Omit<User, 'createdAt' | 'updatedAt'>): Promise<User> {
+    const now = new Date().toISOString()
+    
+    await this.db
+      .insert(users)
+      .values({
+        id: user.id,
+        email: user.email ?? null,
+        firstName: user.firstName ?? null,
+        lastName: user.lastName ?? null,
+        imageUrl: user.imageUrl ?? null,
+        createdAt: now,
+        updatedAt: now,
+        deletedAt: null,
+      })
+      .run()
+
+    return {
+      ...user,
+      createdAt: now,
+      updatedAt: now,
+    }
+  }
+
+  async exists(userId: string): Promise<boolean> {
+    const result = await this.db
+      .select({ id: users.id })
+      .from(users)
+      .where(eq(users.id, userId))
+      .limit(1)
+      .all()
+
+    return result.length > 0
   }
 }

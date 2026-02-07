@@ -9,6 +9,7 @@ import { userRouter } from './entities/user/user.router.ts'
 import { categoryRouter } from './entities/category/category.router.ts'
 import { resourceRouter } from './entities/resource/resource.router.ts'
 import { resourceCompletionRouter } from './entities/resourceCompletion/resourceCompletion.router.ts'
+import { initializationRouter } from './entities/initialization/initialization.router.ts'
 
 const app = new Hono<{ Bindings: Bindings; Variables: Variables }>().basePath('/api')
 
@@ -27,6 +28,7 @@ app.route('/', userRouter)
 app.route('/', categoryRouter)
 app.route('/', resourceRouter)
 app.route('/', resourceCompletionRouter)
+app.route('/', initializationRouter)
 
 app.notFound((c) => {
   return c.json(

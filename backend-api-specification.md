@@ -21,6 +21,17 @@ Production:  https://api.yourapp.com/api
 
 Configured via `EXPO_PUBLIC_API_URL` environment variable.
 
+## Default Data Management
+
+The backend stores template data in `default_categories` and `default_resources` tables. When a new user is initialized via the `/users/:userId/initialize` endpoint, the system:
+
+1. Checks if the user already has data (has any categories)
+2. If not, copies all template categories and resources from the default tables
+3. Generates new UUIDs for the user's data (not reusing template IDs)
+4. Creates proper category ID mappings for resources
+
+**Template Data Updates**: The default template data is managed through database migrations. When you want to update the templates (add new default categories/resources), create a new migration file that modifies the `default_categories` and `default_resources` tables. This does NOT affect existing users - only new users initialized after the migration will receive the updated templates.
+
 ## Common Headers
 
 ```
@@ -87,6 +98,33 @@ GET /health
 Response: 200 OK
 { "status": "healthy", "timestamp": "2026-01-26T12:00:00Z" }
 ```
+
+### User Initialization
+
+**Initialize New User**
+```http
+POST /users/:userId/initialize
+Response: 201 Created (if initialized) or 200 OK (if already initialized)
+{
+  "success": true,
+  "alreadyInitialized": false,
+  "categoriesCreated": 2,
+  "resourcesCreated": 2
+}
+```
+
+This endpoint initializes a new user with default categories and resources from the `default_categories` and `default_resources` template tables. It is idempotent - calling it multiple times for the same user is safe and will return `alreadyInitialized: true` without creating duplicate data.
+
+**Check Initialization Status**
+```http
+GET /users/:userId/initialize/status
+Response: 200 OK
+{
+  "needsInitialization": true
+}
+```
+
+Returns whether a user needs to be initialized (has no categories yet).
 
 ### Get User Data (Sync)
 ```http

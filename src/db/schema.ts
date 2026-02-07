@@ -78,3 +78,34 @@ export const resourceCompletions = sqliteTable(
       .where(sql`${table.deletedAt} IS NULL`),
   ]
 )
+
+// Default template tables for new user initialization
+export const defaultCategories = sqliteTable(
+  'default_categories',
+  {
+    id: text('id').primaryKey(),
+    name: text('name').notNull(),
+    createdAt: text('created_at').notNull(),
+    updatedAt: text('updated_at').notNull(),
+  }
+)
+
+export const defaultResources = sqliteTable(
+  'default_resources',
+  {
+    id: text('id').primaryKey(),
+    categoryId: text('category_id')
+      .notNull()
+      .references(() => defaultCategories.id),
+    title: text('title').notNull(),
+    url: text('url').notNull(),
+    status: text('status').notNull(),
+    targetResourceCompletionCount: integer('target_resource_completion_count').notNull(),
+    expirationDays: integer('expiration_days'),
+    createdAt: text('created_at').notNull(),
+    updatedAt: text('updated_at').notNull(),
+  },
+  (table) => [
+    index('default_resources_category_idx').on(table.categoryId),
+  ]
+)
