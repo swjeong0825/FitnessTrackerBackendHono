@@ -32,13 +32,20 @@ categoryRouter.post('/users/:userId/categories', async (c) => {
   const userId = c.req.param('userId')
   const payload = await c.req.json()
   const db = createDb(c.env.DB)
+
+  console.log("flag0")
+  
   const service = new CategoryService(
     new CategoryRepositoryD1(db),
     new ResourceRepositoryD1(db),
     new ResourceCompletionRepositoryD1(db),
     new UserRepositoryD1(db)
   )
+
+  console.log("flag1")
   const category = await service.create(userId, payload)
+  console.log("flag2")
+
   return c.json(category, 201)
 })
 

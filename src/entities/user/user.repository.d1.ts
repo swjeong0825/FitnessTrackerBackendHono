@@ -61,4 +61,11 @@ export class UserRepositoryD1 implements UserRepository {
 
     return result.length > 0
   }
+
+  async ensureExists(userId: string): Promise<void> {
+    const userExists = await this.exists(userId)
+    if (!userExists) {
+      throw new Error(`User ${userId} does not exist`)
+    }
+  }
 }
