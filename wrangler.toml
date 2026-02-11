@@ -8,7 +8,7 @@ compatibility_flags = ["nodejs_compat"]
 # [ai]
 # binding = "AI"
 
-# D1 Database
+# D1 Database (Development/Default)
 [[d1_databases]]
 binding = "DB"
 database_name = "fitness-tracker-dev"
@@ -35,3 +35,24 @@ migrations_dir = "migrations"
 [dev]
 ip = "0.0.0.0"
 port = 8787
+
+# ============================================
+# DEV ENVIRONMENT (Deployed)
+# Deploy with: wrangler deploy --env dev
+# Uses same database as default
+# ============================================
+[env.dev]
+name = "fitness-tracker-api-dev"
+
+[[env.dev.d1_databases]]
+binding = "DB"
+database_name = "fitness-tracker-dev"
+database_id = "d0d41d5f-95a5-4c00-90c0-63a347a22c9a"
+
+# ============================================
+# STAGING ENVIRONMENT
+# Deploy with: wrangler deploy --env staging
+# Uses same database, just different worker name
+# ============================================
+[env.staging]
+name = "fitness-tracker-api-staging"

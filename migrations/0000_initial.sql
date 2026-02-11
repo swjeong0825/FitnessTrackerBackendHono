@@ -1,7 +1,7 @@
 -- Initial schema for fitness tracker
 CREATE TABLE IF NOT EXISTS users (
   id TEXT PRIMARY KEY,
-  email TEXT,
+  email TEXT NOT NULL,
   first_name TEXT,
   last_name TEXT,
   image_url TEXT,
@@ -58,3 +58,22 @@ CREATE INDEX IF NOT EXISTS resource_completions_owner_resource_date_idx
 CREATE UNIQUE INDEX IF NOT EXISTS resource_completions_unique_active
   ON resource_completions(owner_user_id, resource_id, date)
   WHERE deleted_at IS NULL;
+
+
+-- Create user entitlements table for subscription management
+CREATE TABLE IF NOT EXISTS user_entitlements (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL REFERENCES users(id),
+  tier TEXT NOT NULL, -- free/pro
+  status TEXT NOT NULL, -- active/grace/expired/revoked
+  expires_at INTEGER, -- unix epoch seconds
+  source TEXT NOT NULL, -- apple/google/web
+  original_transaction_id TEXT UNIQUE, -- prevents duplicate processing
+  updated_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS user_entitlements_user_id_idx
+  ON user_entitlements(user_id);
+
+CREATE INDEX IF NOT EXISTS user_entitlements_status_idx
+  ON user_entitlements(status);

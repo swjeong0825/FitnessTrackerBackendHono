@@ -12,6 +12,27 @@ export const users = sqliteTable('users', {
   deletedAt: text('deleted_at'),
 })
 
+export const userEntitlements = sqliteTable(
+  'user_entitlements',
+  {
+    id: text('id').primaryKey(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id),
+    tier: text('tier').notNull(), // free/pro
+    status: text('status').notNull(), // active/grace/expired/revoked
+    expiresAt: integer('expires_at'), // unix epoch seconds
+    source: text('source').notNull(), // apple/google/web
+    originalTransactionId: text('original_transaction_id'), // prevents duplicate processing
+    updatedAt: text('updated_at').notNull(),
+  },
+  (table) => [
+    index('user_entitlements_user_id_idx').on(table.userId),
+    index('user_entitlements_status_idx').on(table.status),
+    uniqueIndex('user_entitlements_original_transaction_id_idx').on(table.originalTransactionId),
+  ]
+)
+
 export const categories = sqliteTable(
   'categories',
   {

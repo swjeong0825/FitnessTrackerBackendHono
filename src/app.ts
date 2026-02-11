@@ -3,6 +3,7 @@ import type { Bindings, Variables } from './types'
 import { requestId } from './middleware/requestId'
 import { logging } from './middleware/logging'
 import { requireAuth } from './middleware/auth'
+import { requireProTier } from './middleware/requireProTier'
 import { errorHandler } from './errors/errorHandler'
 import { ERROR_CODES } from './errors/errorCodes'
 import { userRouter } from './entities/user/user.router.ts'
@@ -13,16 +14,21 @@ import { initializationRouter } from './entities/initialization/initialization.r
 
 const app = new Hono<{ Bindings: Bindings; Variables: Variables }>().basePath('/api')
 
+// Apply request ID and logging to all routes
 app.use('*', requestId)
 app.use('*', logging)
-app.use('*', requireAuth)
 
+// Health check endpoint - publicly accessible (no auth required)
 app.get('/health', (c) => {
   return c.json({
     status: 'healthy',
     timestamp: new Date().toISOString(),
   })
 })
+
+// All other routes require authentication and pro tier
+app.use('*', requireAuth)
+// app.use('*', requireProTier)
 
 app.route('/', userRouter)
 app.route('/', categoryRouter)
